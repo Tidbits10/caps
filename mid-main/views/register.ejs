@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>PUP San Pedro - Register</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-200 h-screen flex items-center justify-center bg-[url('https://www.transparenttextures.com/patterns/cubes.png')]">
+    <div class="bg-white shadow-2xl rounded-lg w-full max-w-md overflow-hidden border-t-8 border-yellow-500">
+        <div class="bg-red-900 text-white text-center py-6 px-4">
+            <h1 class="text-3xl font-black tracking-widest">PUP SAN PEDRO</h1>
+            <p class="text-yellow-400 text-sm font-semibold tracking-wide mt-1 uppercase">Student Registration</p>
+        </div>
+        
+        <div class="p-8">
+            <% if (error) { %> 
+                <div class="bg-red-100 border-l-4 border-red-600 text-red-800 p-3 mb-6 rounded text-sm font-bold text-center"><%= error %></div> 
+            <% } %>
+            <% if (success) { %> 
+                <div class="bg-green-100 border-l-4 border-green-600 text-green-800 p-3 mb-6 rounded text-sm font-bold text-center"><%= success %></div> 
+            <% } %>
+            
+            <form action="/register" method="POST">
+                <div class="mb-5">
+                    <label class="block text-gray-700 font-bold mb-2 text-sm uppercase">Student Number</label>
+                    <input type="text" name="student_number" placeholder="e.g., 1234-56789-SP-0" pattern="^\d{4}-\d{5}-SP-0$" title="Format must be 0000-00000-SP-0" required class="w-full px-4 py-3 bg-gray-50 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-red-900 transition-all">
+                    <p class="text-xs text-gray-400 mt-1 font-semibold">Format: 0000-00000-SP-0</p>
+                </div>
+
+                <div class="mb-5">
+                    <label class="block text-gray-700 font-bold mb-2 text-sm uppercase">Active Email Address</label>
+                    <input type="email" name="email" placeholder="juan@gmail.com" required class="w-full px-4 py-3 bg-gray-50 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-red-900 transition-all">
+                    <p class="text-xs text-gray-400 mt-1 font-semibold">We will send your document updates here.</p>
+                </div>
+                
+                <div class="mb-5">
+                    <label class="block text-gray-700 font-bold mb-2 text-sm uppercase">Username</label>
+                    <input type="text" name="username" required class="w-full px-4 py-3 bg-gray-50 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-red-900 transition-all">
+                </div>
+                <div class="mb-6">
+                    <label class="block text-gray-700 font-bold mb-2 text-sm uppercase">Password</label>
+                    <input type="password" name="password" required class="w-full px-4 py-3 bg-gray-50 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-red-900 transition-all">
+                </div>
+                <button type="submit" class="w-full bg-red-900 text-white font-bold py-3 rounded shadow hover:bg-red-800 transition-colors uppercase tracking-wide">Create Account</button>
+                <div class="mt-6 text-center">
+                    <a href="/" class="text-sm font-semibold text-red-900 hover:text-yellow-600 transition-colors">Back to Login</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</body>
+</html>

@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>PUP SSO - Admin Portal</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 min-h-screen font-sans">
+    <nav class="bg-red-900 text-white shadow-md">
+        <div class="max-w-7xl mx-auto px-4 py-4 flex justify-between items-center">
+            <div>
+                <h1 class="text-2xl font-black tracking-wider">PUP SSO</h1>
+                <span class="text-yellow-400 text-xs font-bold uppercase tracking-widest">Staff Processing Module</span>
+            </div>
+            <div class="flex gap-4">
+                <a href="/admin/scanner" class="bg-yellow-500 text-yellow-900 font-black px-5 py-2 rounded shadow hover:bg-yellow-400 transition-colors flex items-center gap-2">
+                    📷 QR Scanner
+                </a>
+                <a href="/logout" class="bg-red-800 hover:bg-red-700 px-5 py-2 rounded font-bold transition-colors shadow">Logout</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="bg-white p-6 rounded shadow-md border-t-4 border-yellow-500 mb-8 flex flex-col gap-4">
+            <div>
+                <h2 class="text-xl font-black text-gray-800">Batch SIS Import (CSV Upload)</h2>
+                <p class="text-sm text-gray-500">Upload an official CSV file to register multiple students at once. Columns must exactly be: <strong>student_number</strong> and <strong>name</strong></p>
+            </div>
+            <form action="/admin/import-csv" method="POST" enctype="multipart/form-data" class="flex items-center gap-4 bg-gray-50 p-4 border rounded">
+                <input type="file" name="csv_file" accept=".csv" required class="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded file:border-0 file:text-sm file:font-semibold file:bg-red-900 file:text-white hover:file:bg-red-800 cursor-pointer">
+                <button type="submit" class="bg-yellow-500 text-yellow-900 font-bold px-6 py-2 rounded shadow hover:bg-yellow-400 transition whitespace-nowrap">Upload & Import</button>
+            </form>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <div class="lg:col-span-2 bg-white rounded shadow-md overflow-hidden">
+                <div class="bg-gray-50 border-b px-6 py-4">
+                    <h2 class="text-lg font-black text-gray-800">Processing Queue</h2>
+                </div>
+                <div class="p-0">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="border-b bg-gray-50 text-xs uppercase tracking-wider text-gray-500">
+                                <th class="py-3 px-6 font-bold">Student</th>
+                                <th class="py-3 px-6 font-bold">Document</th>
+                                <th class="py-3 px-6 font-bold">Status</th>
+                                <th class="py-3 px-6 font-bold text-right">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody class="text-sm divide-y divide-gray-100">
+                            <% requests.forEach(function(req) { %>
+                                <tr class="hover:bg-gray-50 transition-colors">
+                                    <td class="py-4 px-6">
+                                        <span class="font-black text-gray-800"><%= req.student_number %></span><br>
+                                        <span class="text-xs font-bold text-red-900 uppercase"><%= req.name %></span>
+                                    </td>
+                                    <td class="py-4 px-6 font-medium text-gray-600"><%= req.type %></td>
+                                    <td class="py-4 px-6">
+                                        <span class="px-2 py-1 rounded-full text-xs font-bold uppercase tracking-wide 
+                                            <%= req.status === 'Ready to Claim' ? 'bg-purple-100 text-purple-700' : (req.status === 'Approved' ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700') %>">
+                                            <%= req.status %>
+                                        </span>
+                                    </td>
+                                    <td class="py-4 px-6 text-right flex justify-end gap-2">
+                                        <% if (req.status === 'Pending') { %>
+                                            <form action="/admin/approve/<%= req.id %>" method="POST">
+                                                <button class="bg-green-600 text-white font-bold px-3 py-1.5 rounded text-xs hover:bg-green-700 shadow-sm transition">Approve & QR</button>
+                                            </form>
+                                        <% } else if (req.status === 'Approved') { %>
+                                            <form action="/admin/claim/<%= req.id %>" method="POST">
+                                                <button class="bg-purple-600 text-white font-bold px-3 py-1.5 rounded text-xs hover:bg-purple-700 shadow-sm transition">Mark Ready</button>
+                                            </form>
+                                        <% } else { %>
+                                            <span class="text-gray-400 font-bold text-xs uppercase tracking-wider">Completed</span>
+                                        <% } %>
+                                    </td>
+                                </tr>
+                            <% }); %>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="bg-white rounded shadow-md border-t-4 border-yellow-500 flex flex-col h-full">
+                <div class="px-6 py-4 border-b">
+                    <h2 class="text-lg font-black text-gray-800">Today's Appointments</h2>
+                </div>
+                <div class="p-6 flex-1 overflow-y-auto">
+                    <ul class="space-y-3">
+                        <% queue.forEach(function(q) { %>
+                            <li class="p-4 rounded border <%= q.status === 'Scheduled' ? 'border-yellow-200 bg-yellow-50' : 'border-gray-100 bg-gray-50 opacity-60' %> flex justify-between items-center">
+                                <div>
+                                    <span class="font-black text-xl text-red-900 block leading-tight"><%= q.queue_number %></span>
+                                    <span class="text-xs font-bold text-gray-500 uppercase"><%= q.student_number %> • <%= q.name %> • <%= q.time %></span>
+                                </div>
+                                <% if (q.status === 'Scheduled') { %>
+                                    <form action="/admin/serve-queue/<%= q.id %>" method="POST">
+                                        <button class="bg-red-900 text-white font-bold px-3 py-1.5 rounded text-xs hover:bg-red-800 shadow-sm transition">Serve</button>
+                                    </form>
+                                <% } else { %>
+                                    <span class="text-green-600 font-black text-xs uppercase tracking-wider">Served</span>
+                                <% } %>
+                            </li>
+                        <% }); %>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>
