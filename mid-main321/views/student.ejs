@@ -57,7 +57,10 @@
                                 <span class="px-2 py-1 rounded text-white text-xs font-bold <%= req.status === 'Ready to Claim' ? 'bg-purple-600' : (req.status === 'Approved' ? 'bg-green-500' : 'bg-yellow-500') %>">
                                     <%= req.status %>
                                 </span>
-                                <% if (req.qr_image) { %> <img src="<%= req.qr_image %>" class="w-12 h-12 border"> <% } %>
+                                
+                                <% if (req.qr_image) { %> 
+                                    <img src="<%= req.qr_image %>" onclick="openQRModal('<%= req.qr_image %>')" class="w-12 h-12 border cursor-pointer hover:opacity-75 transition" title="Click to enlarge"> 
+                                <% } %>
                             </div>
                         </li>
                     <% }); %>
@@ -82,5 +85,25 @@
             </div>
         </div>
     </div>
+
+    <div id="qrModal" class="hidden fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-50" onclick="closeQRModal()">
+        <div class="bg-white p-6 rounded-lg shadow-lg text-center" onclick="event.stopPropagation()">
+            <h3 class="text-lg font-bold mb-4 text-gray-800">Scan to Claim</h3>
+            <img id="modalQRImage" src="" class="w-64 h-64 mx-auto mb-4 border-4 border-red-800 rounded">
+            <p class="text-sm text-gray-500 mb-4">Present this QR code to the admin staff.</p>
+            <button onclick="closeQRModal()" class="bg-red-800 text-white px-6 py-2 rounded hover:bg-red-900 w-full font-bold">Close</button>
+        </div>
+    </div>
+
+    <script>
+        function openQRModal(imageSrc) {
+            document.getElementById('modalQRImage').src = imageSrc;
+            document.getElementById('qrModal').classList.remove('hidden');
+        }
+
+        function closeQRModal() {
+            document.getElementById('qrModal').classList.add('hidden');
+        }
+    </script>
 </body>
 </html>
