@@ -31,9 +31,12 @@ app.use(session({ secret: 'pup-san-pedro-secret', resave: false, saveUninitializ
 db.serialize(() => {
     db.run("CREATE TABLE IF NOT EXISTS mock_sis (student_number TEXT PRIMARY KEY, name TEXT, email TEXT)");
     db.run("CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, student_number TEXT, name TEXT, email TEXT, username TEXT, password TEXT, role TEXT)");
-    db.run("CREATE TABLE IF NOT EXISTS requests (id INTEGER PRIMARY KEY, user_id INTEGER, type TEXT, reason TEXT, status TEXT, qr_image TEXT, qr_text TEXT, remarks TEXT)");
+    db.run("CREATE TABLE IF NOT EXISTS requests (id INTEGER PRIMARY KEY, user_id INTEGER, type TEXT, reason TEXT, status TEXT, qr_image TEXT, qr_text TEXT, remarks TEXT, date_requested TEXT)");
     db.run("CREATE TABLE IF NOT EXISTS appointments (id INTEGER PRIMARY KEY, user_id INTEGER, date TEXT, time TEXT, queue_number TEXT, status TEXT)");
     db.run("CREATE TABLE IF NOT EXISTS audit_logs (id INTEGER PRIMARY KEY, admin_username TEXT, action TEXT, timestamp DATETIME DEFAULT CURRENT_TIMESTAMP)");
+
+    // Auto-add column for older databases
+    db.run("ALTER TABLE requests ADD COLUMN date_requested TEXT", (err) => {});
 
     db.run("INSERT OR IGNORE INTO users (email, username, password, role) VALUES ('admin@pup.edu.ph', 'admin', 'admin123', 'admin')");
 });
@@ -105,18 +108,25 @@ app.post('/forgot-password', (req, res) => {
 // --- STUDENT ROUTES ---
 app.get('/student', (req, res) => {
     if (req.session.role !== 'student') return res.redirect('/');
-    db.all("SELECT * FROM requests WHERE user_id = ?", [req.session.userId], (err, requests) => {
-        db.all("SELECT * FROM appointments WHERE user_id = ?", [req.session.userId], (err, appointments) => {
+    
+    const query = "SELECT * FROM requests WHERE user_id = ? ORDER BY CASE WHEN status = 'Ready to Claim' THEN 1 ELSE 2 END, id DESC";
+    
+    db.all(query, [req.session.userId], (err, requests) => {
+        db.all("SELECT * FROM appointments WHERE user_id = ? ORDER BY id DESC", [req.session.userId], (err, appointments) => {
             const notifications = requests.filter(r => r.status === 'Ready to Claim');
             res.render('student', { requests, notifications, appointments });
         });
     });
 });
+
 app.post('/student/request', (req, res) => {
     if (req.session.role !== 'student') return res.redirect('/');
-    db.run("INSERT INTO requests (user_id, type, reason, status) VALUES (?, ?, ?, 'Pending')", 
-        [req.session.userId, req.body.type, req.body.reason], () => res.redirect('/student'));
+    const dateReq = new Date().toLocaleString('en-US', { timeZone: 'Asia/Manila', dateStyle: 'medium', timeStyle: 'short' });
+    
+    db.run("INSERT INTO requests (user_id, type, reason, status, date_requested) VALUES (?, ?, ?, 'Pending', ?)", 
+        [req.session.userId, req.body.type, req.body.reason, dateReq], () => res.redirect('/student'));
 });
+
 app.post('/student/appointment', (req, res) => {
     if (req.session.role !== 'student') return res.redirect('/');
     const queueNumber = `Q-${Math.floor(100 + Math.random() * 900)}`;
@@ -124,11 +134,24 @@ app.post('/student/appointment', (req, res) => {
         [req.session.userId, req.body.date, req.body.time, queueNumber], () => res.redirect('/student'));
 });
 
+app.post('/student/change-password', (req, res) => {
+    if (req.session.role !== 'student') return res.status(403).json({ success: false });
+    const { current_password, new_password } = req.body;
+    
+    db.get("SELECT * FROM users WHERE id = ? AND password = ?", [req.session.userId, current_password], (err, user) => {
+        if (!user) return res.json({ success: false, message: "Incorrect current password!" });
+        db.run("UPDATE users SET password = ? WHERE id = ?", [new_password, req.session.userId], () => {
+            res.json({ success: true, message: "Password updated successfully!" });
+        });
+    });
+});
+
 // --- ADMIN ROUTES ---
 app.get('/admin', (req, res) => {
     if (req.session.role !== 'admin') return res.redirect('/');
-    db.all(`SELECT requests.*, users.student_number, users.name FROM requests JOIN users ON requests.user_id = users.id`, [], (err, requests) => {
-        db.all(`SELECT appointments.*, users.student_number, users.name FROM appointments JOIN users ON appointments.user_id = users.id`, [], (err, queue) => {
+    
+    db.all(`SELECT requests.*, users.student_number, users.name FROM requests JOIN users ON requests.user_id = users.id ORDER BY CASE WHEN requests.status = 'Pending' THEN 1 ELSE 2 END, requests.id DESC`, [], (err, requests) => {
+        db.all(`SELECT appointments.*, users.student_number, users.name FROM appointments JOIN users ON appointments.user_id = users.id ORDER BY appointments.id DESC`, [], (err, queue) => {
             db.all("SELECT * FROM audit_logs ORDER BY timestamp DESC LIMIT 10", [], (err, logs) => {
                 const stats = {
                     total: requests.length,
@@ -146,10 +169,10 @@ app.get('/admin', (req, res) => {
 app.get('/admin/export', (req, res) => {
     if (req.session.role !== 'admin') return res.redirect('/');
     db.all(`SELECT requests.*, users.student_number FROM requests JOIN users ON requests.user_id = users.id`, [], (err, rows) => {
-        let csv = "Request ID,Student ID,Document Type,Status,Remarks\n";
+        let csv = "Request ID,Student ID,Document Type,Status,Remarks,Date Requested\n";
         rows.forEach(row => {
             let safeRemarks = row.remarks ? row.remarks.replace(/,/g, ' ') : '';
-            csv += `${row.id},${row.student_number},${row.type},${row.status},"${safeRemarks}"\n`;
+            csv += `${row.id},${row.student_number},${row.type},${row.status},"${safeRemarks}",${row.date_requested || 'N/A'}\n`;
         });
         logActivity(req.session.username, 'Exported monthly report');
         res.header('Content-Type', 'text/csv');
@@ -174,7 +197,6 @@ app.post('/admin/import-csv', upload.single('csv_file'), (req, res) => {
     });
 });
 
-// --- BAGONG FEATURE: AJAX RESPONSES PARA SA TOAST NOTIFICATIONS ---
 app.post('/admin/approve/:id', async (req, res) => {
     if (req.session.role !== 'admin') return res.status(403).json({ success: false });
     const qrString = `PUP-SP-VERIFIED-REQ-${req.params.id}-${Date.now()}`; 

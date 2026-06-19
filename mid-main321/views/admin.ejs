@@ -4,11 +4,11 @@
     <title>PUP SSO - Admin Dashboard</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" type="text/css" href="https://cdn.jsdelivr.net/npm/toastify-js/src/toastify.min.css">
-    <script>
-        tailwind.config = { darkMode: 'class' }
-    </script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>tailwind.config = { darkMode: 'class' }</script>
 </head>
-<body class="bg-gray-100 dark:bg-gray-900 min-h-screen font-sans transition-colors duration-300">
+<body class="bg-gray-100 dark:bg-gray-900 min-h-screen font-sans transition-colors duration-300" onload="updateClock()">
     <nav class="bg-red-900 text-white shadow-md">
         <div class="max-w-7xl mx-auto px-4 py-4 flex justify-between items-center">
             <div>
@@ -16,16 +16,11 @@
                 <span class="text-yellow-400 text-xs font-bold uppercase tracking-widest">Enterprise Admin Dashboard</span>
             </div>
             <div class="flex gap-3 items-center">
-                <button onclick="toggleDarkMode()" class="bg-gray-700 hover:bg-gray-600 p-2 rounded-full transition">
-                    <span id="themeIcon">🌙</span>
-                </button>
-                <a href="/admin/export" class="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700 flex items-center gap-2 font-bold shadow transition">
-                    📊 Download Report
-                </a>
-                <a href="/admin/scanner" class="bg-black text-white px-4 py-2 rounded hover:bg-gray-800 flex items-center gap-2 shadow transition">
-                    <img src="/images/qr-icon.png" alt="QR Icon" class="w-5 h-5"> Open QR Scanner
-                </a>
-                <a href="/logout" class="bg-red-800 hover:bg-red-700 px-5 py-2 rounded font-bold transition shadow">Logout</a>
+                <span class="text-sm font-bold text-gray-300 mr-4 hidden md:block" id="navTime">Loading time...</span>
+                <button onclick="toggleDarkMode()" class="bg-gray-700 hover:bg-gray-600 p-2 rounded-full transition"><span id="themeIcon">🌙</span></button>
+                <a href="/admin/export" class="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700 flex items-center gap-2 font-bold shadow transition"><i class="fa-solid fa-download"></i> Export</a>
+                <a href="/admin/scanner" class="bg-black text-white px-4 py-2 rounded hover:bg-gray-800 flex items-center gap-2 shadow transition"><i class="fa-solid fa-qrcode"></i> Scanner</a>
+                <a href="/logout" class="bg-red-800 hover:bg-red-700 px-5 py-2 rounded font-bold shadow transition">Logout</a>
             </div>
         </div>
     </nav>
@@ -47,6 +42,24 @@
             <% }) %>
         </div>
 
+        <div class="bg-white dark:bg-gray-800 p-6 rounded shadow-md border-t-4 border-blue-500 mb-8 flex flex-col md:flex-row gap-8 items-center">
+            <div class="w-full md:w-1/3 flex justify-center">
+                <div class="w-48 h-48">
+                    <canvas id="statusChart"></canvas>
+                </div>
+            </div>
+            <div class="w-full md:w-2/3">
+                <h2 class="text-xl font-black text-gray-800 dark:text-white mb-2">Request Distribution Analytics</h2>
+                <p class="text-sm text-gray-500 dark:text-gray-400 mb-4">A visual representation of the current document request workload. This helps the admin instantly identify backlogs and clearing rates.</p>
+                <div class="flex gap-4">
+                    <div class="bg-green-50 dark:bg-gray-700 px-4 py-2 rounded border border-green-200 dark:border-gray-600">
+                        <span class="text-green-700 dark:text-green-400 font-bold text-sm">Clearance Rate</span>
+                        <p class="text-lg font-black"><%= stats.total > 0 ? Math.round(((stats.approved + stats.ready) / stats.total) * 100) : 0 %>%</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <div class="bg-white dark:bg-gray-800 p-6 rounded shadow-md border-t-4 border-yellow-500 mb-8 flex flex-col md:flex-row justify-between items-center gap-4">
             <div>
                 <h2 class="text-xl font-black text-gray-800 dark:text-white">Batch SIS Import (CSV Upload)</h2>
@@ -58,13 +71,23 @@
             </form>
         </div>
 
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
-            <div class="lg:col-span-2 bg-white dark:bg-gray-800 rounded shadow-md overflow-hidden">
-                <div class="bg-gray-50 dark:bg-gray-700 border-b dark:border-gray-600 px-6 py-4 flex justify-between items-center">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-8">
+            <div class="lg:col-span-2 bg-white dark:bg-gray-800 rounded shadow-md overflow-hidden flex flex-col">
+                <div class="bg-gray-50 dark:bg-gray-700 border-b dark:border-gray-600 px-6 py-4 flex flex-col md:flex-row justify-between items-center gap-4">
                     <h2 class="text-lg font-black text-gray-800 dark:text-white">Processing Queue</h2>
-                    <input type="text" id="searchInput" onkeyup="filterTable()" placeholder="Search Student ID/Name..." class="px-4 py-2 border dark:border-gray-600 rounded text-sm w-64 focus:outline-none focus:border-red-900 dark:bg-gray-600 dark:text-white">
+                    <div class="flex gap-2 items-center w-full md:w-auto">
+                        <select id="statusFilter" onchange="filterTable()" class="px-3 py-2 border dark:border-gray-600 rounded text-sm dark:bg-gray-600 dark:text-white focus:outline-none focus:border-red-900">
+                            <option value="">All Statuses</option>
+                            <option value="Pending">Pending Only</option>
+                            <option value="Approved">Approved</option>
+                            <option value="Ready to Claim">Ready to Claim</option>
+                            <option value="Rejected">Rejected</option>
+                        </select>
+                        <input type="text" id="searchInput" onkeyup="filterTable()" placeholder="Search ID/Name..." class="px-4 py-2 border dark:border-gray-600 rounded text-sm w-full md:w-64 focus:outline-none focus:border-red-900 dark:bg-gray-600 dark:text-white">
+                    </div>
                 </div>
-                <div class="p-0 overflow-x-auto">
+                
+                <div class="p-0 overflow-x-auto flex-1">
                     <table class="w-full text-left border-collapse min-w-max">
                         <thead>
                             <tr class="border-b dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-xs uppercase tracking-wider text-gray-500 dark:text-gray-300">
@@ -76,30 +99,26 @@
                         </thead>
                         <tbody id="queueTable" class="text-sm divide-y divide-gray-100 dark:divide-gray-600">
                             <% requests.forEach(function(req) { %>
-                                <tr class="hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
+                                <tr class="hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors data-row">
                                     <td class="py-4 px-6">
                                         <span class="font-black text-gray-800 dark:text-white"><%= req.student_number %></span><br>
-                                        <span class="text-xs font-bold text-red-900 dark:text-red-400 uppercase"><%= req.name %></span>
+                                        <span class="text-xs font-bold text-red-900 dark:text-red-400 uppercase search-name"><%= req.name %></span>
                                     </td>
                                     <td class="py-4 px-6">
                                         <span class="font-medium text-gray-800 dark:text-gray-200 block"><%= req.type %></span>
-                                        <span class="text-xs text-gray-500 dark:text-gray-400 italic"><%= req.reason %></span>
+                                        <span class="text-xs text-gray-500 dark:text-gray-400 italic block"><%= req.reason %></span>
+                                        <span class="text-xs font-bold text-blue-600 dark:text-blue-400 mt-1 block"><i class="fa-regular fa-clock mr-1"></i><%= req.date_requested || 'Legacy Data' %></span>
                                     </td>
-                                    <td class="py-4 px-6">
-                                        <span class="px-2 py-1 rounded-full text-xs font-bold uppercase tracking-wide 
-                                            <%= req.status === 'Ready to Claim' ? 'bg-purple-100 text-purple-700' : 
-                                                (req.status === 'Approved' ? 'bg-green-100 text-green-700' : 
-                                                (req.status === 'Rejected' ? 'bg-red-100 text-red-700' : 'bg-yellow-100 text-yellow-700')) %>">
-                                            <%= req.status %>
-                                        </span>
+                                    <td class="py-4 px-6 status-cell">
+                                        <span class="px-2 py-1 rounded-full text-xs font-bold uppercase tracking-wide <%= req.status === 'Ready to Claim' ? 'bg-purple-100 text-purple-700' : (req.status === 'Approved' ? 'bg-green-100 text-green-700' : (req.status === 'Rejected' ? 'bg-red-100 text-red-700' : 'bg-yellow-100 text-yellow-700')) %>"><%= req.status %></span>
                                     </td>
                                     <td class="py-4 px-6 text-right">
                                         <% if (req.status === 'Pending') { %>
                                             <div class="flex flex-col gap-2 items-end">
-                                                <input type="text" id="rem-<%= req.id %>" placeholder="Add remarks..." class="text-xs px-2 py-1.5 border rounded w-48 focus:outline-none focus:border-red-900 dark:bg-gray-700 dark:border-gray-600 dark:text-white">
+                                                <input type="text" id="rem-<%= req.id %>" placeholder="Remarks..." class="text-xs px-2 py-1.5 border rounded w-48 dark:bg-gray-700 dark:border-gray-600 dark:text-white">
                                                 <div class="flex gap-2">
-                                                    <button onclick="processAction('/admin/approve/<%= req.id %>', '<%= req.id %>')" class="bg-green-600 text-white font-bold px-3 py-1.5 rounded text-xs hover:bg-green-700 shadow-sm transition">Approve</button>
-                                                    <button onclick="processAction('/admin/reject/<%= req.id %>', '<%= req.id %>')" class="bg-red-600 text-white font-bold px-3 py-1.5 rounded text-xs hover:bg-red-700 shadow-sm transition">Reject</button>
+                                                    <button onclick="processAction('/admin/approve/<%= req.id %>', '<%= req.id %>')" class="bg-green-600 text-white px-3 py-1.5 rounded text-xs hover:bg-green-700 font-bold shadow-sm transition">Approve</button>
+                                                    <button onclick="processAction('/admin/reject/<%= req.id %>', '<%= req.id %>')" class="bg-red-600 text-white px-3 py-1.5 rounded text-xs hover:bg-red-700 font-bold shadow-sm transition">Reject</button>
                                                 </div>
                                             </div>
                                         <% } else if (req.status === 'Approved') { %>
@@ -119,10 +138,17 @@
                         </tbody>
                     </table>
                 </div>
+                <div class="bg-gray-50 dark:bg-gray-700 border-t dark:border-gray-600 px-6 py-3 flex justify-between items-center">
+                    <span class="text-sm text-gray-500 dark:text-gray-400" id="pageInfo">Showing 1 to X of Y entries</span>
+                    <div class="flex gap-2">
+                        <button onclick="changePage(-1)" class="bg-white dark:bg-gray-600 border dark:border-gray-500 text-gray-600 dark:text-white px-3 py-1 rounded text-sm hover:bg-gray-100 transition shadow-sm">Previous</button>
+                        <button onclick="changePage(1)" class="bg-white dark:bg-gray-600 border dark:border-gray-500 text-gray-600 dark:text-white px-3 py-1 rounded text-sm hover:bg-gray-100 transition shadow-sm">Next</button>
+                    </div>
+                </div>
             </div>
 
             <div class="flex flex-col gap-8">
-                <div class="bg-white dark:bg-gray-800 rounded shadow-md border-t-4 border-yellow-500 flex flex-col flex-1 max-h-[400px]">
+                <div class="bg-white dark:bg-gray-800 rounded shadow-md border-t-4 border-yellow-500 flex flex-col flex-1 max-h-[500px]">
                     <div class="px-6 py-4 border-b dark:border-gray-600">
                         <h2 class="text-lg font-black text-gray-800 dark:text-white">Today's Appointments</h2>
                     </div>
@@ -147,11 +173,11 @@
             </div>
         </div>
 
-        <div class="bg-white dark:bg-gray-800 rounded shadow-md border-t-4 border-gray-800 mt-8">
+        <div class="bg-white dark:bg-gray-800 rounded shadow-md border-t-4 border-gray-800">
             <div class="px-6 py-4 border-b dark:border-gray-600 bg-gray-50 dark:bg-gray-700 flex justify-between items-center">
                 <h2 class="text-lg font-black text-gray-800 dark:text-white">System Audit Logs</h2>
             </div>
-            <div class="p-0 overflow-x-auto">
+            <div class="p-0 overflow-x-auto max-h-64 overflow-y-auto">
                 <table class="w-full text-left text-sm border-collapse">
                     <tbody class="divide-y divide-gray-100 dark:divide-gray-600">
                         <% logs.forEach(function(log) { %>
@@ -168,81 +194,92 @@
     </div>
 
     <script type="text/javascript" src="https://cdn.jsdelivr.net/npm/toastify-js"></script>
-
     <script>
-        // DARK MODE SCRIPT
+        function updateClock() {
+            const now = new Date();
+            document.getElementById('navTime').textContent = now.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric'}) + " | " + now.toLocaleTimeString('en-US');
+        }
+        setInterval(updateClock, 1000);
+
         function toggleDarkMode() {
             document.documentElement.classList.toggle('dark');
             const icon = document.getElementById('themeIcon');
             if (document.documentElement.classList.contains('dark')) {
-                localStorage.theme = 'dark';
-                icon.textContent = '☀️';
+                localStorage.theme = 'dark'; icon.textContent = '☀️';
             } else {
-                localStorage.theme = 'light';
-                icon.textContent = '🌙';
+                localStorage.theme = 'light'; icon.textContent = '🌙';
             }
         }
         if (localStorage.theme === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
-            document.documentElement.classList.add('dark');
-            document.getElementById('themeIcon').textContent = '☀️';
+            document.documentElement.classList.add('dark'); document.getElementById('themeIcon').textContent = '☀️';
         }
 
-        // FILTER SCRIPT
-        function filterTable() {
-            const input = document.getElementById("searchInput");
-            const filter = input.value.toUpperCase();
-            const table = document.getElementById("queueTable");
-            const tr = table.getElementsByTagName("tr");
-            for (let i = 0; i < tr.length; i++) {
-                const td = tr[i].getElementsByTagName("td")[0];
-                if (td) {
-                    const txtValue = td.textContent || td.innerText;
-                    tr[i].style.display = txtValue.toUpperCase().indexOf(filter) > -1 ? "" : "none";
-                }
-            }
-        }
-
-        // BAGONG FEATURE: AJAX SCRIPT PARA SA TOASTIFICATIONS
         function processAction(url, id = null) {
-            let remarks = "";
-            // Kunin ang tinype na remarks kung may ID na binigay
-            if (id) {
-                const remarkInput = document.getElementById('rem-' + id);
-                if (remarkInput) remarks = remarkInput.value;
-            }
+            let remarks = id ? (document.getElementById('rem-' + id)?.value || "") : "";
+            fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ remarks: remarks }) })
+            .then(res => res.json()).then(data => {
+                Toastify({ text: data.message, duration: 1500, gravity: "top", position: "right", style: { background: data.success ? "#059669" : "#DC2626", borderRadius: "8px", fontWeight: "bold" } }).showToast();
+                if(data.success) setTimeout(() => location.reload(), 1500);
+            }).catch(err => console.error("Error:", err));
+        }
 
-            fetch(url, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ remarks: remarks })
-            })
-            .then(response => response.json())
-            .then(data => {
-                if(data.success) {
-                    // Papalabas ang Toast Popup!
-                    Toastify({
-                        text: data.message,
-                        duration: 1500,
-                        gravity: "top", 
-                        position: "right",
-                        style: {
-                            background: "#059669", // Tailwind emerald-600
-                            borderRadius: "8px",
-                            fontWeight: "bold"
-                        }
-                    }).showToast();
-                    
-                    // Magre-reload ang page para mag-update ang table matapos ang 1.5 segundo
-                    setTimeout(() => location.reload(), 1500);
-                } else {
-                    Toastify({
-                        text: "Action failed. Please try again.",
-                        duration: 2000,
-                        style: { background: "#DC2626", borderRadius: "8px" } // Red color
-                    }).showToast();
-                }
-            })
-            .catch(err => console.error("Error:", err));
+        document.addEventListener('DOMContentLoaded', function() {
+            const ctx = document.getElementById('statusChart').getContext('2d');
+            new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Pending', 'Approved/Ready', 'Rejected'],
+                    datasets: [{
+                        data: [<%= stats.pending %>, <%= stats.approved + stats.ready %>, <%= stats.rejected %>],
+                        backgroundColor: ['#eab308', '#22c55e', '#ef4444'],
+                        borderWidth: 0
+                    }]
+                },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { color: '#6b7280', font: {size: 10} } } }, cutout: '70%' }
+            });
+            filterTable(); 
+        });
+
+        let currentPage = 1;
+        const rowsPerPage = 5; 
+        let filteredRows = [];
+
+        function filterTable() {
+            const searchInput = document.getElementById("searchInput").value.toUpperCase();
+            const statusFilter = document.getElementById("statusFilter").value.toUpperCase();
+            const allRows = Array.from(document.querySelectorAll('.data-row'));
+            
+            filteredRows = allRows.filter(row => {
+                const textData = row.textContent.toUpperCase();
+                const statusData = row.querySelector('.status-cell').textContent.toUpperCase();
+                const matchesSearch = textData.indexOf(searchInput) > -1;
+                const matchesStatus = statusFilter === "" || statusData.indexOf(statusFilter) > -1;
+                row.style.display = 'none'; 
+                return matchesSearch && matchesStatus;
+            });
+            currentPage = 1;
+            renderPagination();
+        }
+
+        function changePage(dir) {
+            const maxPage = Math.ceil(filteredRows.length / rowsPerPage);
+            if (currentPage + dir >= 1 && currentPage + dir <= maxPage) {
+                currentPage += dir;
+                renderPagination();
+            }
+        }
+
+        function renderPagination() {
+            filteredRows.forEach(row => row.style.display = 'none'); 
+            const start = (currentPage - 1) * rowsPerPage;
+            const end = start + rowsPerPage;
+            
+            filteredRows.slice(start, end).forEach(row => { row.style.display = ''; });
+            
+            const total = filteredRows.length;
+            const startText = total === 0 ? 0 : start + 1;
+            const endText = Math.min(end, total);
+            document.getElementById('pageInfo').textContent = `Showing ${startText} to ${endText} of ${total} entries`;
         }
     </script>
 </body>

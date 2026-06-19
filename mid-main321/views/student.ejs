@@ -1,108 +1,229 @@
 <!DOCTYPE html>
 <html>
 <head>
-    <title>Student Portal</title>
+    <title>PUP SSO - Student Portal</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" type="text/css" href="https://cdn.jsdelivr.net/npm/toastify-js/src/toastify.min.css">
 </head>
-<body class="bg-gray-100 p-8">
-    <div class="max-w-4xl mx-auto">
-        <div class="flex justify-between items-center mb-8">
-            <h1 class="text-3xl font-bold text-gray-800">Student Portal</h1>
-            <a href="/logout" class="bg-gray-500 text-white px-4 py-2 rounded hover:bg-gray-600">Logout</a>
+<body class="bg-gray-100 min-h-screen font-sans relative" onload="updateClock()">
+    <nav class="bg-red-900 text-white shadow-md">
+        <div class="max-w-7xl mx-auto px-4 py-4 flex justify-between items-center">
+            <div>
+                <h1 class="text-2xl font-black tracking-wider">PUP SSO</h1>
+                <span class="text-yellow-400 text-xs font-bold uppercase tracking-widest">Student Portal</span>
+            </div>
+            <div class="flex gap-4 items-center">
+                <button onclick="togglePasswordModal()" class="text-white hover:text-yellow-400 transition text-sm font-bold"><i class="fa-solid fa-gear mr-1"></i> Settings</button>
+                <a href="/logout" class="bg-red-800 hover:bg-red-700 px-5 py-2 rounded font-bold transition shadow">Logout</a>
+            </div>
         </div>
+    </nav>
 
-        <% if (notifications.length > 0) { %>
-            <div class="bg-green-100 border-l-4 border-green-500 text-green-700 p-4 mb-8 rounded shadow">
-                <p class="font-bold">🔔 Notification!</p>
-                <p>You have <strong><%= notifications.length %></strong> request(s) ready to claim. Please book an appointment below.</p>
+    <div class="max-w-5xl mx-auto px-4 py-8">
+        
+        <div class="mb-8 flex justify-between items-end border-b border-gray-300 pb-4">
+            <div>
+                <h2 class="text-3xl font-black text-gray-800"><span id="greeting">Hello</span>, PUPian!</h2>
+                <p class="text-gray-500 font-medium" id="dateDisplay">Loading date...</p>
             </div>
-        <% } %>
-
-        <div class="grid grid-cols-2 gap-8 mb-8">
-            <div class="bg-white p-6 rounded shadow-md">
-                <h2 class="text-xl font-bold mb-4">Submit a Request</h2>
-                <form action="/student/request" method="POST">
-                    <select name="type" class="w-full mb-4 px-3 py-2 border rounded" required>
-                        <option value="Excuse Slip">Excuse Slip</option>
-                        <option value="ID Replacement">Lost ID Replacement</option>
-                        <option value="Off-Campus Pass">Off-Campus Authorization</option>
-                    </select>
-                    <textarea name="reason" placeholder="State your reason..." class="w-full mb-4 px-3 py-2 border rounded" required></textarea>
-                    <button type="submit" class="bg-blue-600 text-white px-4 py-2 rounded w-full">Submit Request</button>
-                </form>
-            </div>
-
-            <div class="bg-white p-6 rounded shadow-md">
-                <h2 class="text-xl font-bold mb-4">Book SSO Appointment</h2>
-                <form action="/student/appointment" method="POST">
-                    <input type="date" name="date" class="w-full mb-4 px-3 py-2 border rounded" required>
-                    <select name="time" class="w-full mb-4 px-3 py-2 border rounded" required>
-                        <option value="09:00 AM">09:00 AM</option>
-                        <option value="11:00 AM">11:00 AM</option>
-                        <option value="02:00 PM">02:00 PM</option>
-                    </select>
-                    <button type="submit" class="bg-red-800 text-white px-4 py-2 rounded w-full">Get Queue Number</button>
-                </form>
+            <div class="text-right hidden md:block">
+                <p class="text-4xl font-black text-red-900" id="timeDisplay">00:00:00</p>
             </div>
         </div>
 
-        <div class="grid grid-cols-2 gap-8">
-            <div class="bg-white p-6 rounded shadow-md">
-                <h2 class="text-xl font-bold mb-4">My Requests</h2>
-                <ul>
-                    <% requests.forEach(function(req) { %>
-                        <li class="border-b py-4 flex justify-between items-center">
-                            <div><span class="font-bold"><%= req.type %></span></div>
-                            <div class="flex items-center gap-2">
-                                <span class="px-2 py-1 rounded text-white text-xs font-bold <%= req.status === 'Ready to Claim' ? 'bg-purple-600' : (req.status === 'Approved' ? 'bg-green-500' : 'bg-yellow-500') %>">
-                                    <%= req.status %>
-                                </span>
-                                
-                                <% if (req.qr_image) { %> 
-                                    <img src="<%= req.qr_image %>" onclick="openQRModal('<%= req.qr_image %>')" class="w-12 h-12 border cursor-pointer hover:opacity-75 transition" title="Click to enlarge"> 
-                                <% } %>
-                            </div>
-                        </li>
-                    <% }); %>
-                </ul>
-            </div>
+        <div class="bg-white p-6 rounded-lg shadow-md border-t-4 border-yellow-500 mb-8">
+            <h2 class="text-xl font-black text-gray-800 mb-4">Request a Document</h2>
+            <form action="/student/request" method="POST" class="flex flex-col md:flex-row gap-4">
+                <select name="type" required class="border px-4 py-2 rounded focus:outline-none focus:border-red-900 flex-1 bg-gray-50">
+                    <option value="" disabled selected>Select Document Type...</option>
+                    <option value="Transcript of Records (TOR)">Transcript of Records (TOR)</option>
+                    <option value="Certificate of Registration (COR)">Certificate of Registration (COR)</option>
+                    <option value="Good Moral Certificate">Good Moral Certificate</option>
+                    <option value="ID Replacement">ID Replacement</option>
+                </select>
+                <input type="text" name="reason" placeholder="Purpose of Request..." required class="border px-4 py-2 rounded focus:outline-none focus:border-red-900 flex-1 bg-gray-50">
+                <button type="submit" class="bg-red-900 text-white font-bold px-6 py-2 rounded shadow hover:bg-red-800 transition">Submit Request</button>
+            </form>
+        </div>
 
-            <div class="bg-white p-6 rounded shadow-md border-t-4 border-red-800">
-                <h2 class="text-xl font-bold mb-4">My Queue Tickets</h2>
-                <ul>
-                    <% appointments.forEach(function(app) { %>
-                        <li class="border-b py-4 flex justify-between items-center">
-                            <div>
-                                <span class="text-2xl font-black text-red-800"><%= app.queue_number %></span><br>
-                                <span class="text-sm text-gray-500"><%= app.date %> at <%= app.time %></span>
-                            </div>
-                            <span class="px-3 py-1 rounded text-sm font-bold <%= app.status === 'Scheduled' ? 'bg-blue-100 text-blue-800' : 'bg-gray-200 text-gray-600' %>">
-                                <%= app.status %>
-                            </span>
-                        </li>
-                    <% }); %>
-                </ul>
+        <% 
+            var activeReqs = requests.filter(r => r.status !== 'Rejected');
+            var historyReqs = requests.filter(r => r.status === 'Rejected');
+        %>
+
+        <h2 class="text-2xl font-black text-gray-800 mb-4 border-l-4 border-red-900 pl-3">Active Requests</h2>
+        <div class="flex flex-col gap-6 mb-12">
+            <% activeReqs.forEach(function(req) { %>
+                <div class="bg-white p-6 rounded-lg shadow-md border border-gray-100">
+                    <div class="flex justify-between items-start mb-6">
+                        <div>
+                            <h3 class="font-black text-lg text-gray-800"><%= req.type %></h3>
+                            <p class="text-sm text-gray-500">Purpose: <%= req.reason %></p>
+                        </div>
+                        <div class="text-right">
+                            <span class="text-xs font-black text-gray-400 block">REQ-#<%= req.id %></span>
+                            <span class="text-xs font-bold text-blue-600 bg-blue-50 px-2 py-1 rounded mt-1 inline-block border border-blue-100"><i class="fa-regular fa-calendar mr-1"></i><%= req.date_requested || 'Just now' %></span>
+                        </div>
+                    </div>
+
+                    <div class="relative flex items-center justify-between w-full mt-4">
+                        <div class="absolute left-0 top-1/2 transform -translate-y-1/2 w-full h-1 bg-gray-200 -z-10"></div>
+                        <% 
+                            var step1 = 'bg-gray-300 text-gray-500'; var step2 = 'bg-gray-300 text-gray-500'; var step3 = 'bg-gray-300 text-gray-500';
+                            if (req.status === 'Pending') { step1 = 'bg-yellow-500 text-white shadow-[0_0_10px_rgba(234,179,8,0.5)]'; }
+                            if (req.status === 'Approved') { step1 = 'bg-green-500 text-white'; step2 = 'bg-green-500 text-white shadow-[0_0_10px_rgba(34,197,94,0.5)]'; }
+                            if (req.status === 'Ready to Claim') { step1 = 'bg-green-500 text-white'; step2 = 'bg-green-500 text-white'; step3 = 'bg-purple-600 text-white shadow-[0_0_10px_rgba(147,51,234,0.5)]'; }
+                        %>
+                        <div class="flex flex-col items-center gap-2 bg-white px-2"><div class="w-8 h-8 rounded-full <%= step1 %> flex items-center justify-center font-bold text-sm z-10"><i class="fa-solid fa-file-arrow-up"></i></div><span class="text-xs font-bold text-gray-600 uppercase tracking-wider">Submitted</span></div>
+                        <div class="flex flex-col items-center gap-2 bg-white px-2"><div class="w-8 h-8 rounded-full <%= step2 %> flex items-center justify-center font-bold text-sm z-10"><i class="fa-solid fa-magnifying-glass"></i></div><span class="text-xs font-bold text-gray-600 uppercase tracking-wider">Processing</span></div>
+                        <div class="flex flex-col items-center gap-2 bg-white px-2"><div class="w-8 h-8 rounded-full <%= step3 %> flex items-center justify-center font-bold text-sm z-10"><i class="fa-solid fa-box-open"></i></div><span class="text-xs font-bold text-gray-600 uppercase tracking-wider">Ready</span></div>
+                    </div>
+
+                    <% if (req.remarks) { %><div class="mt-6 p-3 bg-blue-50 border-l-4 border-blue-500 text-sm text-blue-800 rounded"><i class="fa-solid fa-circle-info mr-2"></i><strong>Admin Note:</strong> <%= req.remarks %></div><% } %>
+                    
+                    <% if (req.status === 'Ready to Claim' && req.qr_image) { %>
+                        <div class="mt-6 flex flex-col items-center p-4 bg-gray-50 border rounded-lg">
+                            <p class="text-sm font-bold text-red-900 mb-2 uppercase tracking-widest">Show this QR to the Admin</p>
+                            <img src="<%= req.qr_image %>" alt="QR Code" onclick="openQRModal(this.src)" class="w-32 h-32 border-4 border-white shadow-md rounded cursor-pointer hover:scale-105 transition transform">
+                            <p class="text-xs text-gray-400 mt-2 italic"><i class="fa-solid fa-magnifying-glass-plus mr-1"></i>Click to expand</p>
+                        </div>
+                    <% } %>
+                </div>
+            <% }); %>
+            <% if (activeReqs.length === 0) { %><div class="text-center p-8 bg-white rounded-lg shadow border border-gray-100"><i class="fa-regular fa-folder-open text-4xl text-gray-300 mb-3"></i><p class="text-gray-500 font-medium">No active requests.</p></div><% } %>
+        </div>
+
+        <h2 class="text-2xl font-black text-gray-500 mb-4 border-l-4 border-gray-400 pl-3">Archive / History</h2>
+        <div class="flex flex-col gap-4 opacity-75">
+            <% historyReqs.forEach(function(req) { %>
+                <div class="bg-gray-50 p-4 rounded-lg shadow-sm border border-gray-200 flex justify-between items-center">
+                    <div>
+                        <h3 class="font-bold text-gray-700"><i class="fa-solid fa-clock-rotate-left mr-2"></i><%= req.type %></h3>
+                        <p class="text-xs text-gray-500"><%= req.status %> - <%= req.remarks %><br><span class="text-blue-500 font-bold"><%= req.date_requested || 'Old Record' %></span></p>
+                    </div>
+                    <span class="bg-gray-200 text-gray-600 text-xs font-bold px-2 py-1 rounded">Archived</span>
+                </div>
+            <% }); %>
+            <% if (historyReqs.length === 0) { %><p class="text-sm text-gray-400 italic">No archived records.</p><% } %>
+        </div>
+    </div>
+
+    <div id="qrModal" class="fixed inset-0 bg-black bg-opacity-80 z-[100] hidden flex-col items-center justify-center backdrop-blur-sm transition-opacity" onclick="closeQRModal()">
+        <span class="absolute top-6 right-8 text-white text-4xl cursor-pointer hover:text-gray-300 transition">&times;</span>
+        <div class="bg-white p-6 rounded-xl shadow-2xl transform transition-transform scale-100" onclick="event.stopPropagation()">
+            <img id="modalQRImage" src="" alt="Expanded QR Code" class="w-64 h-64 md:w-80 md:h-80 object-contain">
+            <p class="text-center text-red-900 font-black mt-4 uppercase tracking-widest text-sm">PUP San Pedro SSO</p>
+        </div>
+        <p class="text-white mt-6 font-medium animate-pulse text-sm tracking-wide">Present this barcode to the scanner</p>
+    </div>
+
+    <div id="passwordModal" class="fixed inset-0 bg-black bg-opacity-50 z-[100] hidden flex-col items-center justify-center backdrop-blur-sm">
+        <div class="bg-white p-6 rounded-lg shadow-2xl w-96">
+            <h3 class="text-xl font-black text-gray-800 mb-4"><i class="fa-solid fa-lock mr-2"></i>Account Settings</h3>
+            <div class="flex flex-col gap-3">
+                <input type="password" id="currentPass" placeholder="Current Password" class="border px-3 py-2 rounded focus:outline-none focus:border-red-900 w-full bg-gray-50 text-sm">
+                <input type="password" id="newPass" placeholder="New Password" class="border px-3 py-2 rounded focus:outline-none focus:border-red-900 w-full bg-gray-50 text-sm">
+                <div class="flex justify-end gap-2 mt-2">
+                    <button onclick="togglePasswordModal()" class="text-gray-500 hover:text-gray-700 text-sm font-bold px-4">Cancel</button>
+                    <button onclick="updatePassword()" class="bg-red-900 text-white px-4 py-2 rounded text-sm font-bold shadow hover:bg-red-800">Save</button>
+                </div>
             </div>
         </div>
     </div>
 
-    <div id="qrModal" class="hidden fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-50" onclick="closeQRModal()">
-        <div class="bg-white p-6 rounded-lg shadow-lg text-center" onclick="event.stopPropagation()">
-            <h3 class="text-lg font-bold mb-4 text-gray-800">Scan to Claim</h3>
-            <img id="modalQRImage" src="" class="w-64 h-64 mx-auto mb-4 border-4 border-red-800 rounded">
-            <p class="text-sm text-gray-500 mb-4">Present this QR code to the admin staff.</p>
-            <button onclick="closeQRModal()" class="bg-red-800 text-white px-6 py-2 rounded hover:bg-red-900 w-full font-bold">Close</button>
+    <div id="chatbot-container" class="fixed bottom-6 right-6 z-50">
+        <div id="chat-window" class="hidden bg-white w-80 rounded-lg shadow-2xl border border-gray-200 flex flex-col overflow-hidden mb-4">
+            <div class="bg-red-900 text-white p-4 flex justify-between items-center">
+                <span class="font-bold"><i class="fa-solid fa-robot mr-2"></i> PUP SP Assistant</span>
+                <button onclick="toggleChat()" class="text-white hover:text-gray-200"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div id="chat-messages" class="p-4 h-64 overflow-y-auto bg-gray-50 text-sm flex flex-col gap-3">
+                <div class="bg-white p-3 rounded-lg border text-gray-700 shadow-sm self-start w-5/6">
+                    Hello! Ako ang virtual assistant ng PUP SSO. Ano ang gusto mong malaman?
+                </div>
+            </div>
+            <div class="p-3 bg-white border-t flex flex-wrap gap-2 text-xs">
+                <button onclick="askBot('Paano mag-request ng TOR?')" class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-1.5 rounded-full border transition">Mag-request ng TOR</button>
+                <button onclick="askBot('Saan i-claim ang papel?')" class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-1.5 rounded-full border transition">Saan i-claim?</button>
+                <button onclick="askBot('Paano kung Rejected?')" class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-1.5 rounded-full border transition">Bakit Rejected?</button>
+            </div>
         </div>
+        <button onclick="toggleChat()" class="bg-yellow-500 hover:bg-yellow-400 text-red-900 w-14 h-14 rounded-full shadow-2xl flex items-center justify-center text-2xl transition transform hover:scale-110 ml-auto block border-2 border-white">
+            <i class="fa-regular fa-comment-dots"></i>
+        </button>
     </div>
 
+    <script type="text/javascript" src="https://cdn.jsdelivr.net/npm/toastify-js"></script>
     <script>
-        function openQRModal(imageSrc) {
-            document.getElementById('modalQRImage').src = imageSrc;
-            document.getElementById('qrModal').classList.remove('hidden');
+        function updateClock() {
+            const now = new Date();
+            const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+            document.getElementById('dateDisplay').textContent = now.toLocaleDateString('en-US', options);
+            document.getElementById('timeDisplay').textContent = now.toLocaleTimeString('en-US');
+            
+            const hr = now.getHours();
+            let greeting = 'Good Evening';
+            if (hr < 12) greeting = 'Good Morning';
+            else if (hr < 18) greeting = 'Good Afternoon';
+            document.getElementById('greeting').textContent = greeting;
+        }
+        setInterval(updateClock, 1000);
+
+        function togglePasswordModal() {
+            document.getElementById('passwordModal').classList.toggle('hidden');
+            document.getElementById('passwordModal').classList.toggle('flex');
+        }
+        function updatePassword() {
+            const current = document.getElementById('currentPass').value;
+            const newp = document.getElementById('newPass').value;
+            if(!current || !newp) return alert("Please fill all fields!");
+
+            fetch('/student/change-password', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ current_password: current, new_password: newp })
+            }).then(res => res.json()).then(data => {
+                Toastify({ text: data.message, duration: 3000, style: { background: data.success ? "#059669" : "#DC2626", borderRadius: "8px" } }).showToast();
+                if(data.success) { togglePasswordModal(); document.getElementById('currentPass').value=''; document.getElementById('newPass').value=''; }
+            });
         }
 
+        function openQRModal(imgSrc) {
+            document.getElementById('modalQRImage').src = imgSrc;
+            const modal = document.getElementById('qrModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
         function closeQRModal() {
-            document.getElementById('qrModal').classList.add('hidden');
+            const modal = document.getElementById('qrModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            document.getElementById('modalQRImage').src = '';
+        }
+
+        function toggleChat() {
+            document.getElementById('chat-window').classList.toggle('hidden');
+        }
+
+        function askBot(question) {
+            const chatMessages = document.getElementById('chat-messages');
+            chatMessages.innerHTML += `<div class="bg-red-900 text-white p-3 rounded-lg shadow-sm self-end w-5/6 text-right">${question}</div>`;
+            
+            let answer = "";
+            if (question.includes('TOR')) {
+                answer = "Para mag-request ng TOR, piliin lang ang 'Transcript of Records' sa dropdown menu sa itaas, ilagay ang rason, at i-click ang Submit. Hintayin itong maging 'Ready'.";
+            } else if (question.includes('claim')) {
+                answer = "Kapag naging 'Ready to Claim' na ang status, pumunta sa Registrar's Office at ipakita ang QR code na lalabas sa iyong request detail.";
+            } else if (question.includes('Rejected')) {
+                answer = "Kapag na-reject, pakibasa ang 'Admin Note' na kulay blue sa ilalim ng request mo para malaman kung anong requirements ang kulang, tapos mag-submit na lang ulit.";
+            }
+
+            chatMessages.scrollTo(0, chatMessages.scrollHeight);
+            setTimeout(() => {
+                chatMessages.innerHTML += `<div class="bg-white p-3 rounded-lg border text-gray-700 shadow-sm self-start w-5/6"><i class="fa-solid fa-robot mr-1 text-red-900"></i> ${answer}</div>`;
+                chatMessages.scrollTo(0, chatMessages.scrollHeight);
+            }, 500);
         }
     </script>
 </body>
